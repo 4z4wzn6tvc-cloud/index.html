@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07101b">
+<title>Северный лес — ночная поездка</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101b;color:#eaf3ff;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh}
+.hud{position:fixed;top:12px;left:12px;padding:10px 13px;border:1px solid #71839a55;border-radius:14px;background:#07101bcc;font-size:14px;line-height:1.55;z-index:2}
+.help{position:fixed;top:16px;right:14px;font-size:12px;color:#c5d5e8;background:#07101b99;padding:8px 10px;border-radius:12px}
+.controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;z-index:3}
+.group{display:flex;gap:12px}.btn{width:68px;height:68px;border:1px solid #a9c5e477;border-radius:20px;background:#17283dcc;color:white;font-size:27px;font-weight:bold;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+.btn.gas{background:#1d614bdb;font-size:16px;width:78px}.btn.brake{background:#6b303bd9;font-size:13px;width:78px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#07101b;color:#fff;font-size:20px;z-index:10;transition:opacity .25s}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">СЕВЕРНЫЙ ЛЕС<br><span id="speed">0</span> км/ч<br><span id="distance">0.00</span> км</div>
+<div class="help">Удерживай ГАЗ · ◀ ▶ — поворот</div>
+<div class="controls">
+ <div class="group"><div class="btn" id="left">◀</div><div class="btn" id="right">▶</div></div>
+ <div class="group"><div class="btn brake" id="brake">ТОРМОЗ</div><div class="btn gas" id="gas">ГАЗ</div></div>
+</div>
+<div id="loading">Запускаем Северный лес…</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
+let w=0,h=0,dpr=1,speed=0,dist=0,steer=0,offset=0,last=0;
+const controls={gas:false,brake:false,left:false,right:false};
+let trees=[],flakes=[];
+function resize(){dpr=Math.min(devicePixelRatio||1,1.7);w=innerWidth;h=innerHeight;canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);trees=[];for(let i=0;i<34;i++)trees.push({z:i/34,x:(Math.random()<.5?-1:1)*(0.55+Math.random()*.8),kind:Math.random()});flakes=Array.from({length:85},()=>({x:Math.random()*w,y:Math.random()*h,s:.5+Math.random()*1.8,v:20+Math.random()*55}));}
+addEventListener('resize',resize);resize();
+function bind(id,key){const el=document.getElementById(id);const on=e=>{e.preventDefault();controls[key]=true;try{el.setPointerCapture(e.pointerId)}catch(_){}};const off=e=>{e.preventDefault();controls[key]=false};el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>el.addEventListener(ev,off));}
+bind('gas','gas');bind('brake','brake');bind('left','left');bind('right','right');
+function poly(points,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
+function tree(x,y,size){let trunk=size*.12;ctx.fillStyle='#382f2b';ctx.fillRect(x-trunk/2,y-size*.22,trunk,size*.24);
+for(let j=0;j<3;j++){let yy=y-size*(.28+j*.23),ww=size*(.48-j*.10),hh=size*.48;poly([[x,yy-hh],[x-ww,yy+hh*.55],[x+ww,yy+hh*.55]],j===0?'#173d3a':j===1?'#12322f':'#0b2929');poly([[x,yy-hh],[x-ww*.45,yy+hh*.1],[x+ww*.45,yy+hh*.1]],'#dceaf2');}}
+function draw(t,dt){
+let horizon=h*.43,curve=Math.sin(offset*.00045)*w*.09,roadBottom=w*.83,roadTop=w*.09;
+let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#050b17');sky.addColorStop(.7,'#10243a');sky.addColorStop(1,'#30495e');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+let moonX=w*.78,moonY=h*.16;ctx.fillStyle='#d9e8f4';ctx.beginPath();ctx.arc(moonX,moonY,Math.min(w,h)*.035,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#182a37';ctx.fillRect(0,horizon,w,h-horizon);
+for(let i=0;i<7;i++){let yy=horizon+i*h*.045;ctx.strokeStyle='rgba(190,220,235,.08)';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+let cx=w/2+curve;
+poly([[cx-roadTop/2,horizon],[cx+roadTop/2,horizon],[cx+roadBottom/2,h],[cx-roadBottom/2,h]],'#26323b');
+poly([[cx-roadTop/2,horizon],[cx-roadTop/2+5,horizon],[cx-roadBottom/2+14,h],[cx-roadBottom/2,h]],'#d5e0e5');
+poly([[cx+roadTop/2-5,horizon],[cx+roadTop/2,horizon],[cx+roadBottom/2,h],[cx+roadBottom/2-14,h]],'#d5e0e5');
+for(let i=0;i<14;i++){let z=((i/14+offset*.0007)%1),y=horizon+z*z*(h-horizon),width=4+z*13;let dashH=4+z*30;ctx.fillStyle='#d9e4e9';ctx.fillRect(cx-width/2+curve*z,y,width,dashH)}
+// distant tree line and foreground trees
+for(let i=trees.length-1;i>=0;i--){let tr=trees[i],z=((tr.z+offset*.00012)%1),y=horizon+z*z*(h-horizon),x=cx+tr.x*(w*.16+z*w*.62)+curve*z,size=8+z*105;if((tr.x<0&&x>cx)||(tr.x>0&&x<cx))continue;tree(x,y,size)}
+// snow
+ctx.fillStyle='rgba(235,247,255,.8)';for(let f of flakes){ctx.beginPath();ctx.arc(f.x,f.y,f.s,0,Math.PI*2);ctx.fill();f.y+=f.v*dt;f.x-=speed*.015*dt;if(f.y>h){f.y=-3;f.x=Math.random()*w}if(f.x<0)f.x=w}
+// dashboard and hood
+let hood=ctx.createLinearGradient(0,h*.82,0,h);hood.addColorStop(0,'#182a36');hood.addColorStop(1,'#050a10');poly([[w*.28,h],[w*.39,h*.86],[w*.61,h*.86],[w*.73,h]],hood);
+ctx.strokeStyle='#8098a9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w*.39,h*.86);ctx.lineTo(w*.28,h);ctx.moveTo(w*.61,h*.86);ctx.lineTo(w*.73,h);ctx.stroke();
+}
+function frame(ts){let dt=Math.min(.04,(ts-last)/1000||0);last=ts;
+let target=controls.gas?105:0;if(controls.brake)target=0;speed+=(target-speed)*Math.min(1,dt*(controls.gas?1.1:2.4));if(controls.left)steer=Math.max(-1,steer-dt*2.4);else if(controls.right)steer=Math.min(1,steer+dt*2.4);else steer*=Math.max(0,1-dt*2.7);
+offset+=speed*dt*9;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('distance').textContent=dist.toFixed(2);
+ctx.save();ctx.translate(-steer*w*.055,0);draw(ts,dt);ctx.restore();requestAnimationFrame(frame)}
+document.getElementById('loading').style.opacity='0';setTimeout(()=>document.getElementById('loading').remove(),300);requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
